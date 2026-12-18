@@ -1,0 +1,5 @@
+CREATE TABLE zones(
+ id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE,
+ species TEXT NOT NULL CHECK(species IN ('DOG','CAT')));
+ALTER TABLE rooms ADD COLUMN zone_id INTEGER REFERENCES zones;
+CREATE INDEX rooms_zone ON rooms(zone_id);

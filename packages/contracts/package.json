@@ -1,0 +1,9 @@
+{
+  "name": "@petstay/contracts",
+  "type": "module",
+  "private": true,
+  "exports": "./index.ts",
+  "dependencies": {
+    "zod": "^4"
+  }
+}

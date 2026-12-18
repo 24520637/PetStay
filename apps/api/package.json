@@ -1,0 +1,13 @@
+{
+  "name": "@petstay/api",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts"
+  },
+  "dependencies": {
+    "express": "^5",
+    "argon2": "^0.44",
+    "dotenv": "^17"
+  }
+}
