@@ -42,3 +42,7 @@ Migration 003 tạo khu lưu trú và gán 20 phòng mẫu vào 4 khu chó và 2
 Đăng nhập thử cả năm tài khoản trên máy chủ cổng 3001. API khu vực tương ứng trả 200, đăng xuất trả 204 và cookie cũ trả 401. Playwright xác nhận điều hướng theo vai trò, quay lại trang đặt phòng sau đăng nhập, giữ email và xóa mật khẩu khi sai, từ chối vai trò chéo, tạo và khóa nhân viên qua UI.
 
 Đã thử trên trình duyệt một kỳ lưu trú qua bốn tài khoản gồm nhận bé, giao việc, nhật ký, báo và đóng sự cố, yêu cầu và hoàn thành dịch vụ, gia hạn, trả bé và dọn phòng. Đã thử mô phỏng cọc và thu tiền thất bại rồi thử lại thành công. Browser dùng SQLite riêng, nên các ca này giữ nguyên đơn demo trên cổng 3001. Kết quả: 43/43 Vitest, 7/7 Playwright Chromium, lint, typecheck và build đạt.
+
+## Bàn giao mã nguồn
+
+Repo GitHub public 24520637/PetStay có main và các nhánh mốc feature/api, feature/web, test/qa, build/docker. ZIP tạo từ main và chỉ chứa tệp đã commit. Từ bản giải nén trên Windows đã chạy npm ci, build, seed DB mới và mở HTTP 200 với 6 khu, 20 phòng. Đã kiểm Docker Compose bằng docker compose config. Docker Engine trên máy kiểm thử chưa kết nối được, nên image chưa được build hoặc chạy tại đây.
