@@ -1,0 +1,18 @@
+import express from 'express';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store,projectFile} from '../apps/api/src/db';
+import {createApp} from '../apps/api/src/app';
+import {demoClock} from '../apps/api/src/domain';
+import {seed} from '../apps/api/src/seed';
+const dir=mkdtempSync(join(tmpdir(),'petstay-browser-'));
+const db=new Store(join(dir,'browser.sqlite'));
+const clock=demoClock();
+db.migrate();
+await seed(db,'Browser-Demo-2026!',true,clock());
+const app=createApp(db,{clock,demo:true,origin:'http://127.0.0.1:3002'});
+app.use(express.static(projectFile('apps/web/dist')));
+app.get('/{*rest}',(_req,res)=>res.sendFile(projectFile('apps/web/dist/index.html')));
+const server=app.listen(3002,'127.0.0.1');
+for(const signal of ['SIGINT','SIGTERM'] as const)process.on(signal,()=>server.close(()=>{db.db.close();rmSync(dir,{recursive:true,force:true});}));
