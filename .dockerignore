@@ -1,0 +1,13 @@
+.git
+.agents
+.data
+.env
+.env.*
+**/node_modules
+**/dist
+*.sqlite*
+*.db
+*.db-*
+*.zip
+test-results
+playwright-report

@@ -1,0 +1,16 @@
+services:
+  petstay:
+    build: .
+    ports:
+      - "127.0.0.1:${PETSTAY_PORT:-3003}:3001"
+    environment:
+      APP_ORIGIN: "http://127.0.0.1:${PETSTAY_PORT:-3003}"
+      DEMO_MODE: "${DEMO_MODE:-1}"
+      DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
+      DB_PATH: /app/.data/petstay.sqlite
+      DEMO_DB_PATH: /app/.data/petstay-demo.sqlite
+    volumes:
+      - petstay-data:/app/.data
+
+volumes:
+  petstay-data:
