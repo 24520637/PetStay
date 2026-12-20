@@ -6,10 +6,12 @@ Mở bằng trình đọc Markdown hỗ trợ Mermaid. Các sơ đồ là nguồ
 
 ```mermaid
 flowchart LR
- C[Chủ thú cưng] --- P([01–03 Hồ sơ và đặt phòng])
- C --- D([05–06 Cọc và hủy])
+ G0[Khách vãng lai] --- L([01 Danh mục, đăng ký và đăng nhập])
+ C[Chủ thú cưng] --- P([02–03 Hồ sơ và đặt phòng])
+ C --- D0([05 Đặt cọc])
+ C --- D([06 Khách hủy])
  C --- E([08–09 Nhật ký và dịch vụ])
- R[Lễ tân] --- D
+ R[Lễ tân] --- D1([06 Cơ sở hủy])
  R --- A([04 Duyệt đơn])
  R --- B([07,11,12 Nhận, gia hạn, trả])
  R --- I([10 Sự cố])
@@ -92,6 +94,18 @@ stateDiagram-v2
  ASSIGNED --> DONE
 ```
 
+## State · Nhiệm vụ chăm sóc
+
+```mermaid
+stateDiagram-v2
+ [*] --> OPEN
+ OPEN --> OPEN : giao hoặc đổi người
+ OPEN --> DONE : hoàn tất và ghi nhật ký
+ OPEN --> CANCELLED : trả sớm, việc chưa đến hạn
+ DONE --> [*]
+ CANCELLED --> [*]
+```
+
 ## Class · Mô hình miền rút gọn
 
 ```mermaid
@@ -99,6 +113,7 @@ classDiagram
  User "1" --> "0..*" Pet : owns
  Pet "1" --> "0..*" Booking
  RoomType "1" --> "*" Room
+ Zone "0..1" --> "0..*" Room : located in
  RoomType "1" --> "*" Booking
  Booking "*" --> "0..1" Room
  Booking "1" *-- "0..1" Stay
@@ -141,6 +156,7 @@ erDiagram
  users ||--o{ bookings : submits
  pets ||--o{ bookings : subject
  room_types ||--o{ rooms : groups
+ zones o|--o{ rooms : contains
  room_types ||--o{ bookings : priced
  rooms o|--o{ bookings : allocates
  bookings ||--o| stays : admits

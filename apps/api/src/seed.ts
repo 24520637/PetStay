@@ -4,8 +4,12 @@ import {passwordHash} from './app';
 import {petSnapshot} from './booking';
 import {addDays,localDay,at,tasksFor} from './domain';
 
-export async function seed(db:Store,password:string,demo:boolean,now:number) {
+export function validateDemoPassword(password:string) {
   if(password.length<10||password.length>128)throw new Error('Set DEMO_PASSWORD to 10–128 characters');
+}
+
+export async function seed(db:Store,password:string,demo:boolean,now:number) {
+  validateDemoPassword(password);
   const hash=await passwordHash(password);
   db.write(()=>{
     db.db.exec(readFileSync(projectFile('db/seed.sql'),'utf8').replaceAll('INSERT INTO','INSERT OR IGNORE INTO'));
@@ -37,7 +41,7 @@ export async function seed(db:Store,password:string,demo:boolean,now:number) {
       const pet=db.one('SELECT * FROM pets WHERE id=?',pets[name])!;
       const room=code?db.one('SELECT * FROM rooms WHERE code=?',code):undefined;
       const type=room?.type_id??1, rate=type===3?180000:150000,deposit=rate*9/10;
-      const arrival=addDays(day,start),departure=addDays(day,end),created=at(arrival,9)-86400;
+      const arrival=addDays(day,start),departure=addDays(day,end),created=Math.min(at(arrival,9)-86400,now-3600);
       const id=db.insert('INSERT INTO bookings(code,owner_id,pet_id,pet_snapshot,type_id,room_id,arrival,departure,rate,deposit_due,status,created_at,hold_until,type_label) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)','DEMO-'+day+'-'+index,pet.owner_id,pet.id,JSON.stringify(petSnapshot(pet)),type,room?.id??null,arrival,departure,rate,deposit,status,created,status==='HELD'?now+1500:null,db.one('SELECT name FROM room_types WHERE id=?',type)!.name);
       db.run('UPDATE bookings SET code=? WHERE id=?','PS-'+String(id).padStart(6,'0'),id);
       if(!['PENDING','HELD'].includes(status))db.run("INSERT INTO payments(booking_id,actor_id,kind,amount,paid_at) VALUES(?,?,'DEPOSIT',?,?)",id,pet.owner_id,deposit,created+3600);

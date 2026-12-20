@@ -154,3 +154,25 @@ export function queryString(params:Record<string,string|number|undefined>){
   for(const [key,value] of Object.entries(params))if(value!==undefined&&value!=='')q.set(key,String(value));
   return q.size?'?'+q.toString():'';
 }
+
+export function Pagination({meta,onPage}:{meta?:{page:number;limit:number;total:number};onPage:(page:number)=>void}){
+  const {t}=useWords();
+  if(!meta||meta.total<=meta.limit&&meta.page===1)return null;
+  const last=Math.max(1,Math.ceil(meta.total/meta.limit));
+  return <div className="cluster">
+    <Button primary={false} disabled={meta.page<=1} onClick={()=>onPage(Math.min(last,meta.page-1))}>{t('Trang trước','Previous')}</Button>
+    <span>{meta.page} / {last}</span>
+    <Button primary={false} disabled={meta.page>=last} onClick={()=>onPage(meta.page+1)}>{t('Trang sau','Next')}</Button>
+  </div>;
+}
+
+export function useGetAll<T>(url:string){
+  return useQuery({queryKey:[url,'all'],retry:false,queryFn:async()=>{
+    const items:T[]=[];
+    for(let page=1;;page++){
+      const res=await api<T[]>(url+'?limit=100&page='+page);
+      items.push(...res.data);
+      if(!res.meta||page*res.meta.limit>=res.meta.total)return items;
+    }
+  }});
+}

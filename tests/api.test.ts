@@ -300,6 +300,31 @@ it('assigns rooms to zones of the same species and protects booked room location
   expect(await get(3,'/zones')).toHaveLength(3);
   await get(4,'/zones',403);
 });
+
+it('filters old bookings out before paging the reception queue',async()=>{
+  db.write(()=>{
+    for(let index=0;index<105;index++){
+      db.run("INSERT INTO bookings(code,owner_id,pet_id,pet_snapshot,type_id,arrival,departure,rate,deposit_due,status,created_at) VALUES(?,1,1,?,1,'2027-01-01','2027-01-02',150000,45000,'EXPIRED',?)",
+        'OLD-'+index,JSON.stringify({name:'Bơ'}),at('2027-01-01')+index);
+    }
+  });
+  const pending=await create();
+  const {agent}=await client(3);
+  const result=await agent.get('/api/v1/bookings?view=pending&limit=20').expect(200);
+  expect(result.body.data.map((booking:{id:number})=>booking.id)).toEqual([pending.id]);
+  expect(result.body.meta).toEqual({page:1,limit:20,total:1});
+  const past=await agent.get('/api/v1/bookings?view=history&limit=20&page=6').expect(200);
+  expect(past.body.data).toHaveLength(5);
+  expect(past.body.meta.total).toBe(105);
+});
+
+it('reports occupied rooms from the same pool as the denominator',async()=>{
+  await admit();
+  const route='/reports?from=2027-01-10&to=2027-01-11';
+  expect(await get(6,route)).toMatchObject({occupied:1,totalRooms:6,occupiedInactive:0});
+  await send(6,'/rooms/1',{active:false},200,randomUUID(),'patch');
+  expect(await get(6,route)).toMatchObject({occupied:0,totalRooms:5,occupiedInactive:1});
+});
 it('persists the isolated fixture and restores SQLite backup totals',async()=>{
   const id=await confirmed(),backup=join(dir,'backup.sqlite');await db.backup(backup);
   const recovered=new Store(backup);

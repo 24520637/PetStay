@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useNavigate,useParams,useSearchParams} from 'react-router-dom';
 import {BillLines} from './customer';
-import {ActionForm,api,Badge,Button,Empty,ErrorBox,Field,Go,Heading,Modal,Pending,day,queryString,useGet,useWords,type Data,type Input} from './ui';
+import {ActionForm,api,Badge,Button,Empty,ErrorBox,Field,Go,Heading,Modal,Pagination,Pending,day,queryString,useGet,useGetAll,useWords,type Data,type Input} from './ui';
 import {useQueryClient} from '@tanstack/react-query';
 
 export function Intake(){
@@ -90,7 +90,9 @@ function IncidentAction({r}:{r:Data}){
 export function Care(){
   const {t}=useWords(),[params,setParams]=useSearchParams();
   const date=params.get('date')??'',status=params.get('status')??'';
-  const tasks=useGet<Data[]>('/tasks'+queryString({limit:100,date,status}),true,true),requests=useGet<Data[]>('/requests?limit=100',true,true);
+  const taskPage=params.get('taskPage')??'1',servicePage=params.get('servicePage')??'1';
+  const tasks=useGet<Data[]>('/tasks'+queryString({page:taskPage,date,status}),true,true),requests=useGet<Data[]>('/requests'+queryString({page:servicePage}),true,true);
+  function turnPage(key:string,page:number){const next=new URLSearchParams(params);next.set(key,String(page));setParams(next);}
   return <><Heading title={t('Ca của tôi','My shift')} subtitle={t('Việc chăm sóc và dịch vụ được giao','Assigned care tasks and services')}/>
     <div className="toolbar"><Field label={t('Ngày','Date')}><input type="date" value={date} onChange={e=>setParams({date:e.target.value,status})}/></Field>
     <Field label={t('Tình trạng','Status')}><select value={status} onChange={e=>setParams({date,status:e.target.value})}><option value="">{t('Tất cả','All')}</option><option value="OPEN">{t('Chưa làm','Open')}</option><option value="DONE">{t('Đã xong','Done')}</option></select></Field></div>
@@ -98,19 +100,21 @@ export function Care(){
     {tasks.data?.data.map(r=><WorkCard key={r.id} r={r}><div className="cluster actions">
      {r.status==='OPEN'&&<Modal primary trigger={t('Ghi nhật ký','Write update')} title={t('Hoàn tất chăm sóc','Complete care task')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{key:'result',label:t('Kết quả nội bộ','Internal result'),kind:'textarea'},{key:'publicNote',label:t('Lời nhắn gửi chủ bé','Message to the owner'),kind:'textarea'}]} submit={t('Hoàn tất và gửi','Complete and send')} onSubmit={body=>({url:'/tasks/'+r.id+'/complete',body})} onSuccess={close}/>}</Modal>}
      {r.inHouse&&['OPEN','DONE'].includes(r.status)&&<IncidentAction r={r}/>}
-    </div></WorkCard>)}</section><section className="stack"><h2>{t('Dịch vụ','Services')}</h2><Pending query={requests}/>{requests.data?.data.length===0&&<Empty/>}
+    </div></WorkCard>)}<Pagination meta={tasks.data?.meta} onPage={page=>turnPage('taskPage',page)}/></section><section className="stack"><h2>{t('Dịch vụ','Services')}</h2><Pending query={requests}/>{requests.data?.data.length===0&&<Empty/>}
     {requests.data?.data.map(r=><WorkCard service key={r.id} r={r}><div className="cluster actions">{r.status==='ASSIGNED'&&<Modal primary trigger={t('Hoàn tất','Complete')} title={t('Hoàn tất dịch vụ','Complete service')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{key:'note',label:t('Kết quả','Result'),kind:'textarea'}]} submit={t('Lưu kết quả','Save result')} onSubmit={body=>({url:'/requests/'+r.id+'/complete',body})} onSuccess={close}/>}</Modal>}{r.inHouse&&['ASSIGNED','DONE'].includes(r.status)&&<IncidentAction r={r}/>}</div></WorkCard>)}
+      <Pagination meta={requests.data?.meta} onPage={page=>turnPage('servicePage',page)}/>
     </section></div>
   </>;
 }
 export function Schedule(){
   const {t}=useWords(),cache=useQueryClient(),[params,setParams]=useSearchParams(),[checked,setChecked]=useState<number[]>([]),[batch,setBatch]=useState<Data[]>([]),[running,setRunning]=useState(false);
   const tab=params.get('tab')??'tasks',date=params.get('date')??'',assignee=params.get('assignee')??'',room=params.get('room')??'';
-  const tasks=useGet<Data[]>('/tasks'+queryString({limit:100,date,assigneeId:assignee,room}),tab==='tasks',true);
-  const extras=useGet<Data[]>('/requests'+queryString({limit:100,date}),tab==='extras',true),staff=useGet<Data[]>('/users?limit=100');
-  const options=staff.data?.data.map(s=>({value:s.id,label:s.name}))??[];
+  const page=params.get('page')??'1';
+  const tasks=useGet<Data[]>('/tasks'+queryString({page,date,assigneeId:assignee,room}),tab==='tasks',true);
+  const extras=useGet<Data[]>('/requests'+queryString({page,date}),tab==='extras',true),staff=useGetAll<Data>('/users');
+  const options=staff.data?.map(s=>({value:s.id,label:s.name}))??[];
   const assignInput:Input={key:'assigneeId',label:t('Nhân viên chăm sóc','Care team member'),kind:'select',numeric:true,options};
-  function update(key:string,value:string){const next=new URLSearchParams(params);if(value)next.set(key,value);else next.delete(key);setParams(next);}
+  function update(key:string,value:string){const next=new URLSearchParams(params);if(value)next.set(key,value);else next.delete(key);if(key!=='page')next.delete('page');setChecked([]);setParams(next);}
   async function assignBatch(assigneeId:number){
     const versions=new Map<number,number>(),results:Data[]=[];
     setRunning(true);
@@ -134,12 +138,13 @@ export function Schedule(){
       <div aria-live="polite">{batch.map(result=><div key={result.id}>#{result.id} {result.error?<ErrorBox error={result.error}/>:t('Đã giao','Assigned')}</div>)}</div>
       <div className="stack">{tasks.data?.data.map(r=><WorkCard key={r.id} r={r} assigned={options.find(s=>s.value===r.assigneeId)?.label??t('Chưa giao','Unassigned')}><div className="cluster actions">{r.status==='OPEN'&&<>
        <label className="check"><input type="checkbox" checked={checked.includes(r.id)} onChange={e=>setChecked(previous=>e.target.checked?[...previous,r.id]:previous.filter(id=>id!==r.id))}/>{t('Chọn việc','Select task')} #{r.id}</label>
-       <Modal trigger={t('Giao hoặc đổi người','Assign or reassign')} title={t('Phân công chăm sóc','Assign care task')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{...assignInput,value:r.assigneeId??undefined,options:options.map(o=>({...o,label:o.label+' · '+(tasks.data?.data.filter(task=>task.assigneeId===o.value&&task.dueAt===r.dueAt&&task.status==='OPEN').length??0)+' '+t('việc cùng giờ','at this time')}))}]} submit={t('Lưu phân công','Save assignment')} onSubmit={body=>({url:'/tasks/'+r.id+'/assign',body})} onSuccess={close}/>}</Modal></>}</div></WorkCard>)}</div>
+       <Modal trigger={t('Giao hoặc đổi người','Assign or reassign')} title={t('Phân công chăm sóc','Assign care task')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{...assignInput,value:r.assigneeId??undefined,options:options.map(o=>({...o,label:o.label+' · '+(r.workload?.[o.value]??0)+' '+t('việc cùng giờ','at this time')}))}]} submit={t('Lưu phân công','Save assignment')} onSubmit={body=>({url:'/tasks/'+r.id+'/assign',body})} onSuccess={close}/>}</Modal></>}</div></WorkCard>)}</div>
+      <Pagination meta={tasks.data?.meta} onPage={value=>update('page',String(value))}/>
     </>}
     {tab==='extras'&&<><Pending query={extras}/>{extras.data?.data.length===0&&<Empty/>}<div className="stack">{extras.data?.data.map(r=><WorkCard service key={r.id} r={r} assigned={options.find(s=>s.value===r.assigneeId)?.label}><div className="cluster actions">
       {['ASSIGNED','REQUESTED'].includes(r.status)&&<Modal primary trigger={t('Giao dịch vụ','Assign service')} title={t('Giao dịch vụ','Assign service')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{...assignInput,value:r.assigneeId??undefined}]} submit={t('Lưu phân công','Save assignment')} onSubmit={body=>({url:'/requests/'+r.id+'/assign',body})} onSuccess={close}/>}</Modal>}
       {['ASSIGNED','REQUESTED'].includes(r.status)&&<Modal trigger={r.status==='REQUESTED'?t('Từ chối','Decline'):t('Hủy dịch vụ','Cancel service')} title={t('Xử lý dịch vụ','Update service request')}>{close=><ActionForm initial={{expectedVersion:r.version}} inputs={[{key:'reason',label:t('Lý do','Reason'),kind:'textarea'}]} submit={t('Xác nhận','Confirm')} onSubmit={body=>({url:'/requests/'+r.id+(r.status==='REQUESTED'?'/reject':'/cancel'),body})} onSuccess={close}/>}</Modal>}
-    </div></WorkCard>)}</div></>}
+    </div></WorkCard>)}</div><Pagination meta={extras.data?.meta} onPage={value=>update('page',String(value))}/></>}
   </>;
 }
 export function Incidents({manager}:{manager:boolean}){
@@ -166,7 +171,7 @@ export function Catalog(){
   const editor=(row?:Data)=><Modal key={resource+'-'+(row?.id??'new')} primary={!row} trigger={row?t('Sửa','Edit'):t('Thêm mới','Add new')} title={row?t('Sửa danh mục','Edit catalog entry'):t('Tạo mục danh mục','Add catalog entry')}>{close=><ActionForm inputs={fields(row)} submit={t('Lưu danh mục','Save entry')} onSubmit={body=>({url:'/'+resource+(row?'/'+row.id:''),method:row?'PATCH':'POST',body:resource==='rooms'?{...body,zoneId:body.zoneId||null}:body})} onSuccess={close}/>}</Modal>;
   return <><Heading title={t('Danh mục','Catalog')}>{editor()}</Heading><div className="tabs">{Object.entries(names).map(([value,label])=><button key={value} aria-pressed={resource===value} onClick={()=>setParams({tab:value})}>{label}</button>)}</div>
     <Pending query={all}/>{all.data?.data.length===0&&<Empty/>}
-    <div className="tile-grid">{all.data?.data.map(row=><article key={row.id} className="card"><h2>{label(row.name??row.code)}</h2><div className="cluster"><Badge value={row.active?'ACTIVE':'INACTIVE'}/>{row.status&&<Badge value={row.status}/>}</div><p>{resource==='zones'?row.code:row.typeName?label(row.typeName)+' · '+(row.zoneName?label(row.zoneName):t('Chưa xếp khu','Unassigned')):amount(row.price??row.rate)}{row.species?' · '+enumText(row.species):''}{row.maxGrams?' · '+row.maxGrams/1000+' kg':''}</p>
+    <div className="tile-grid">{all.data?.data.map(row=><article key={row.id} className="card"><h2>{label(row.name??row.code)}</h2><div className="cluster">{resource!=='zones'&&<Badge value={row.active?'ACTIVE':'INACTIVE'}/>}{row.status&&<Badge value={row.status}/>}</div><p>{resource==='zones'?row.code:row.typeName?label(row.typeName)+' · '+(row.zoneName?label(row.zoneName):t('Chưa xếp khu','Unassigned')):amount(row.price??row.rate)}{row.species?' · '+enumText(row.species):''}{row.maxGrams?' · '+row.maxGrams/1000+' kg':''}</p>
       <div className="cluster actions">{editor(row)}{resource==='rooms'&&['READY','MAINTENANCE'].includes(row.status)&&<Modal trigger={row.status==='READY'?t('Bảo trì','Start maintenance'):t('Mở lại','Reopen room')} title={t('Cập nhật bảo trì','Update maintenance')}>{close=><ActionForm initial={{enabled:row.status==='READY'}} inputs={[{key:'reason',label:t('Lý do','Reason'),kind:'textarea'}]} submit={t('Xác nhận','Confirm')} onSubmit={body=>({url:'/rooms/'+row.id+'/maintenance',body})} onSuccess={close}/>}</Modal>}</div>
     </article>)}</div>
   </>;
@@ -176,18 +181,20 @@ export function Reports(){
   const report=useGet('/reports'+queryString({from,to}),!!from&&!!to),r=report.data?.data;
   const max=Math.max(1,...(r?.daily??[]).map((entry:Data)=>Math.max(entry.invoiced,Math.abs(entry.cashNet))));
   return <><Heading title={t('Báo cáo vận hành','Operations reports')}/><div className="toolbar"><Field label={t('Từ ngày','From')}><input type="date" value={from} onChange={e=>setP({from:e.target.value,to})}/></Field><Field label={t('Đến ngày (không gồm)','To date (exclusive)')}><input type="date" value={to} onChange={e=>setP({from,to:e.target.value})}/></Field></div><Pending query={report}/>
-    {r&&<><div className="tile-grid">{[[t('Thực thu','Net receipts'),amount(r.cashNet)],[t('Doanh số lưu trú','Invoiced revenue'),amount(r.invoiced)],[t('Cọc giữ lại','Retained deposits'),amount(r.retainedDeposits)],[t('Phòng đang có bé','Occupied rooms'),r.totalRooms?r.occupied+' / '+r.totalRooms:t('Chưa có phòng','No rooms')],[t('Việc quá hạn','Overdue tasks'),r.overdueTasks],[t('Sự cố đang mở','Open incidents'),r.openIncidents]].map(([title,value])=><article className="card stat" key={title}><h2>{title}</h2><strong>{value}</strong></article>)}</div>
+    {r&&<><div className="tile-grid">{[[t('Thực thu','Net receipts'),amount(r.cashNet)],[t('Doanh số lưu trú','Invoiced revenue'),amount(r.invoiced)],[t('Cọc giữ lại','Retained deposits'),amount(r.retainedDeposits)],[t('Phòng đang có bé','Occupied rooms'),r.totalRooms?r.occupied+' / '+r.totalRooms:t('Chưa có phòng','No rooms')],[t('Phòng ngừng bán vẫn có bé','Unlisted rooms still occupied'),r.occupiedInactive],[t('Việc quá hạn','Overdue tasks'),r.overdueTasks],[t('Sự cố đang mở','Open incidents'),r.openIncidents]].map(([title,value])=><article className="card stat" key={title}><h2>{title}</h2><strong>{value}</strong></article>)}</div>
     {r.overstays.length>0&&<section className="card warning"><h2>{t('Bé quá ngày trả','Pets past their departure date')}</h2>{r.overstays.map((item:Data)=><p key={item.code}>{item.code} · {item.roomCode} · {date(item.departure)}</p>)}</section>}<section className="card"><h2>{t('Giao dịch theo ngày','Daily transactions')}</h2>{!r.daily.length?<Empty/>:<><div className="chart" aria-hidden="true">{r.daily.map((entry:Data)=><div key={entry.day}><small>{date(entry.day)}</small><div className="chart-row"><i style={{width:Math.abs(entry.cashNet)*100/max+'%'}}/><i style={{width:entry.invoiced*100/max+'%'}}/></div></div>)}</div><div className="table-list">{r.daily.map((entry:Data)=><div className="item" key={entry.day}><b>{date(entry.day)}</b><span>{t('Thực thu','Net receipts')} · {amount(entry.cashNet)}</span><span>{t('Doanh số','Revenue')} · {amount(entry.invoiced)}</span></div>)}</div></>}</section></>}
   </>;
 }
 export function Users(){
   const {t,enumText}=useWords(),[params,setParams]=useSearchParams(),role=params.get('role')??'';
-  const users=useGet<Data[]>('/users'+queryString({role,limit:100}));
+  const page=params.get('page')??'1';
+  const users=useGet<Data[]>('/users'+queryString({role,page}));
   const roles=['RECEPTION','CARE','MANAGER','ADMIN'];
   return <><Heading title={t('Tài khoản','Accounts')}><Modal primary trigger={t('Thêm nhân viên','Add staff')} title={t('Tạo tài khoản nhân viên','Create staff account')}>{close=><ActionForm inputs={[{key:'name',label:t('Họ tên','Full name')},{key:'email',label:'Email',kind:'email'},{key:'phone',label:t('Điện thoại','Phone'),kind:'tel'},{key:'password',label:t('Mật khẩu','Password'),kind:'password'},{key:'role',label:t('Vai trò','Role'),kind:'select',options:roles.map(value=>({value,label:enumText(value)}))}]} submit={t('Tạo tài khoản','Create account')} onSubmit={body=>({url:'/users',body})} onSuccess={close}/>}</Modal></Heading>
     <div className="toolbar"><Field label={t('Vai trò','Role')}><select value={role} onChange={e=>setParams({role:e.target.value})}><option value="">{t('Tất cả','All')}</option>{['CUSTOMER',...roles].map(value=><option key={value} value={value}>{enumText(value)}</option>)}</select></Field></div>
     <Pending query={users}/>{users.data?.data.length===0&&<Empty/>}
     <div className="stack">{users.data?.data.map(u=><article key={u.id} className="card item"><div><h2>{u.name}</h2><p>{u.email}</p><small>{u.phone}</small></div><div className="cluster"><Badge value={u.role}/><Badge value={u.active?'ACTIVE':'INACTIVE'}/><Modal trigger={u.active?t('Khóa','Disable'):t('Mở','Enable')} title={u.active?t('Khóa tài khoản','Disable account'):t('Mở tài khoản','Enable account')}>{close=><><p>{u.name} · {u.email}</p><ActionForm initial={{active:!u.active}} submit={t('Xác nhận','Confirm')} onSubmit={body=>({url:'/users/'+u.id,method:'PATCH',body})} onSuccess={close}/></>}</Modal></div></article>)}</div>
+    <Pagination meta={users.data?.meta} onPage={value=>setParams({role,page:String(value)})}/>
   </>;
 }
 export function Audit(){

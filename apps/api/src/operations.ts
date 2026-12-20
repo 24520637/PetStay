@@ -32,7 +32,15 @@ export function operationsRoutes(route:Route) {
     const start=q.date?at(parse(c.date,q.date)):null;
     let rows=db.all(tasksSql+(actor.role==='CARE'?' WHERE t.assignee=?':'')+' ORDER BY t.due_at,t.id',...(actor.role==='CARE'?[actor.id]:[]));
     rows=rows.filter(r=>(!q.status||r.status===q.status)&&(!q.room||r.roomCode===q.room)&&(q.assigneeId===undefined||(q.assigneeId==='unassigned'?r.assignee==null:r.assignee===Number(q.assigneeId)))&&(start==null||(r.due_at>=start&&r.due_at<start+86400)));
-    return list(rows.map(r=>taskDto(r,now)),q);
+    const workload=new Map<number,Record<number,number>>();
+    if(actor.role==='MANAGER'){
+      for(const row of db.all("SELECT due_at,assignee,count(*) n FROM tasks WHERE status='OPEN' AND assignee IS NOT NULL GROUP BY due_at,assignee")){
+        const counts=workload.get(row.due_at)??{};
+        counts[row.assignee]=row.n;
+        workload.set(row.due_at,counts);
+      }
+    }
+    return list(rows.map(r=>({...taskDto(r,now),workload:workload.get(r.due_at)})),q);
   });
   route('post','/tasks/:id/assign',['MANAGER'],ctx=>{
     const {r,b}=related(ctx,'tasks'),v=parse(assign,ctx.body);
@@ -186,7 +194,7 @@ export function operationsRoutes(route:Route) {
     const invoices=db.all("SELECT date(issued_at,'unixepoch','+7 hours') day,sum(total) amount FROM invoices WHERE issued_at>=? AND issued_at<? GROUP BY day",from,to);
     const retained=db.one("SELECT coalesce(sum(p.amount),0) amount FROM payments p JOIN bookings b ON b.id=p.booking_id WHERE p.kind='DEPOSIT' AND b.status IN ('CANCELLED','NO_SHOW') AND NOT EXISTS(SELECT 1 FROM payments r WHERE r.booking_id=b.id AND r.kind='REFUND') AND EXISTS(SELECT 1 FROM audit a WHERE a.entity='booking' AND a.entity_id=b.id AND a.action IN ('CANCEL','NO_SHOW') AND a.created_at>=? AND a.created_at<?)",from,to);
     const daily=[...new Set([...payments,...invoices].map(r=>r.day))].sort().map(day=>({day,cashNet:payments.find(r=>r.day===day)?.amount??0,invoiced:invoices.find(r=>r.day===day)?.amount??0}));
-    return {cashNet:payments.reduce((s,r)=>s+r.amount,0),invoiced:invoices.reduce((s,r)=>s+r.amount,0),retainedDeposits:retained?.amount??0,occupied:db.one("SELECT count(*) n FROM rooms WHERE status='OCCUPIED'")?.n,totalRooms:db.one("SELECT count(*) n FROM rooms WHERE active=1 AND status<>'MAINTENANCE'")?.n,overdueTasks:db.one("SELECT count(*) n FROM tasks WHERE status='OPEN' AND due_at<?",now)?.n,openIncidents:db.one('SELECT count(*) n FROM incidents WHERE closed_at IS NULL')?.n,overstays:db.all("SELECT b.code,r.code roomCode,b.departure FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.status='IN_HOUSE' AND b.departure<? ORDER BY b.departure,b.id",localDay(now)),daily};
+    return {cashNet:payments.reduce((s,r)=>s+r.amount,0),invoiced:invoices.reduce((s,r)=>s+r.amount,0),retainedDeposits:retained?.amount??0,occupied:db.one("SELECT count(*) n FROM rooms WHERE active=1 AND status='OCCUPIED'")?.n,occupiedInactive:db.one("SELECT count(*) n FROM rooms WHERE active=0 AND status='OCCUPIED'")?.n,totalRooms:db.one("SELECT count(*) n FROM rooms WHERE active=1 AND status<>'MAINTENANCE'")?.n,overdueTasks:db.one("SELECT count(*) n FROM tasks WHERE status='OPEN' AND due_at<?",now)?.n,openIncidents:db.one('SELECT count(*) n FROM incidents WHERE closed_at IS NULL')?.n,overstays:db.all("SELECT b.code,r.code roomCode,b.departure FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.status='IN_HOUSE' AND b.departure<? ORDER BY b.departure,b.id",localDay(now)),daily};
   });
   route('get','/users',['ADMIN','MANAGER'],ctx=>{
     if(ctx.actor.role==='MANAGER')return list(ctx.db.all("SELECT id,name FROM users WHERE role='CARE' AND active=1 ORDER BY id"),ctx.q);

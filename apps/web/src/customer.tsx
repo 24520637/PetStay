@@ -1,7 +1,7 @@
 import {useContext,useEffect,useState,type FormEvent} from 'react';
 import {useNavigate,useParams,useSearchParams} from 'react-router-dom';
 import {useForm} from 'react-hook-form';
-import {ActionForm,Badge,Button,Empty,ErrorBox,Field,Go,Heading,Modal,Pending,Session,day,queryString,useAction,useGet,useWords,type Data,type Input} from './ui';
+import {ActionForm,Badge,Button,Empty,ErrorBox,Field,Go,Heading,Modal,Pagination,Pending,Session,day,queryString,useAction,useGet,useWords,type Data,type Input} from './ui';
 
 export function Mascot(){return <div className="art" aria-hidden="true"><b className="star">✦</b><b className="heart">♥</b>{['dog','cat'].map(kind=><div className={kind} key={kind}><i className="ear"/><i className="ear r"/><i className="eye"/><i className="nose"/><i className="tongue"/><i className="cheek"/></div>)}</div>;}
 export function Home(){
@@ -107,20 +107,18 @@ export function Book(){
     </form>
   </>;
 }
-export const groups:Record<string,string[]>={upcoming:['PENDING','HELD','CONFIRMED'],current:['IN_HOUSE'],history:['CHECKED_OUT','EXPIRED','CANCELLED','NO_SHOW','REJECTED'],pending:['PENDING'],arriving:['CONFIRMED'],departing:['IN_HOUSE']};
 export function BookingList({desk=false}:{desk?:boolean}){
   const {t,date,label}=useWords(),[params,setParams]=useSearchParams();
   const selected=params.get('tab')??(desk?'pending':'upcoming'), code=params.get('code')??'',page=Number(params.get('page')??1);
   const tabs=desk?{pending:t('Chờ duyệt','Pending review'),arriving:t('Đến hôm nay','Arriving today'),current:t('Đang ở','Checked in'),departing:t('Sắp trả','Departing')}:{upcoming:t('Sắp đến','Upcoming'),current:t('Đang ở','Checked in'),history:t('Lịch sử','History')};
-  const rows=useGet<Data[]>('/bookings'+queryString({limit:100,page,code}),true,true);
-  const local=rows.data?.serverNow?new Date(Date.parse(rows.data.serverNow)+7*3600000).toISOString().slice(0,10):day();
-  const filtered=rows.data?.data.filter(b=>code||((groups[selected]??[]).includes(b.status)&&(selected!=='arriving'||b.arrival===local)&&(selected!=='departing'||b.departure<=new Date(Date.parse(local)+86400000).toISOString().slice(0,10))));
+  const rows=useGet<Data[]>('/bookings'+queryString({limit:20,page,code,view:code?undefined:selected}),true,true);
+  const filtered=rows.data?.data;
   function update(k:string,value:string){ const next=new URLSearchParams(params);if(value)next.set(k,value);else next.delete(k);if(k!=='page')next.delete('page');setParams(next); }
   return <><Heading title={desk?t('Quầy lễ tân','Reception desk'):t('Chuyến đi của bé','My bookings')}>{!desk&&<Go primary to="/book">{t('Đặt chuyến mới','Book a stay')}</Go>}</Heading>
     <div className="toolbar"><div className="tabs">{Object.entries(tabs).map(([value,label])=><button key={value} aria-pressed={value===selected} onClick={()=>update('tab',value)}>{label}</button>)}</div><Field label={t('Tra mã đơn','Find booking code')}><input type="search" value={code} onChange={e=>update('code',e.target.value)} placeholder="PS-000001"/></Field></div>
     <Pending query={rows}/>{filtered?.length===0&&<Empty/>}
     <div className="stack">{filtered?.map(b=><article className="card item" key={b.id}><div><small>{b.code}</small><h2>{b.petName} · {label(b.typeName)} {desk&&b.roomCode?' / '+b.roomCode:''}</h2><p>{date(b.arrival)} → {date(b.departure)}</p>{b.status==='PENDING'&&<small>{t('Chưa giữ phòng','Room is not held yet')}</small>}</div><div className="cluster"><Badge value={b.status}/><Go to={(desk?'/desk/':'/me/bookings/')+b.id}>{t('Chi tiết','Details')}</Go></div></article>)}</div>
-    {rows.data?.meta&&rows.data.meta.total>100&&<div className="cluster"><Button primary={false} disabled={page<=1} onClick={()=>update('page',String(page-1))}>{t('Trang trước','Previous')}</Button><span>{page}</span><Button primary={false} disabled={page*100>=rows.data.meta.total} onClick={()=>update('page',String(page+1))}>{t('Trang sau','Next')}</Button></div>}
+    <Pagination meta={rows.data?.meta} onPage={value=>update('page',String(value))}/>
   </>;
 }
 function Countdown({hold,serverNow,demo}:{hold:string;serverNow:string;demo:boolean}){

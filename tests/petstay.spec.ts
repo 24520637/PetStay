@@ -50,6 +50,7 @@ test('customer submits, reception approves and customer deposits',async({browser
   await expect(customer.getByText('Chờ lễ tân duyệt · Chưa giữ phòng')).toBeVisible();
   const detail=customer.url(),heading=await customer.locator('h1').textContent(),code=heading!.split(' · ')[1];
   await signIn(desk,'reception');
+  await expect(desk.getByText(code,{exact:true})).toBeVisible();
   await desk.getByRole('searchbox').fill(code);
   await desk.getByRole('link',{name:'Chi tiết'}).click();
   await desk.getByRole('combobox',{name:'Gán phòng'}).selectOption({label:'M01 · Khu Mây'});
@@ -110,6 +111,9 @@ test('care publishes plain text, reception issues 565000 receipt, manager and ad
   await expect(desk.getByRole('heading',{name:'M05',exact:true})).toBeVisible();
   await signIn(manager,'manager');await manager.goto('/manage/reports');
   await expect(manager.getByRole('heading',{name:'Doanh số lưu trú'})).toBeVisible();
+  await manager.goto('/manage/catalog?tab=zones');
+  await expect(manager.getByRole('heading',{name:'Khu Mây',exact:true})).toBeVisible();
+  await expect(manager.getByText('Đã tắt',{exact:true})).toHaveCount(0);
   await signIn(admin,'admin');await admin.goto('/admin/audit');
   await expect(admin.getByRole('heading',{name:'Lịch sử thao tác'})).toBeVisible();
   await admin.goto('/care');await expect(admin.getByRole('heading',{name:'Bạn không có quyền truy cập'})).toBeVisible();

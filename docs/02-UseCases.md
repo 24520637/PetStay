@@ -81,7 +81,7 @@ Mỗi UC bắt đầu sau xác thực và kiểm quyền trừ đăng ký, đăn
 
 1. Quản lý thêm loại phòng, phòng, dịch vụ, cập nhật giá cho đơn mới, ngừng bán hoặc mở lại. Kiểm mã phòng duy nhất và BR07–08. Ngừng bán vẫn phục vụ cam kết cũ.
 2. Chọn khoảng ngày [từ, đến) theo giờ Việt Nam. Tổng tiền thực thu = tổng DEPOSIT + BALANCE − REFUND theo ngày giao dịch. Doanh số lưu trú = tổng hóa đơn theo ngày trả. Không cộng hai chỉ số.
-3. Hiển thị phòng đang có bé / tổng phòng chưa ngưng và không bảo trì tại thời điểm xem. Mẫu số 0 hiển thị “Chưa có phòng”. Liệt kê số việc quá hạn và sự cố chưa đóng.
+3. Trong tập phòng đang mở bán và không bảo trì tại thời điểm xem, hiển thị số phòng có bé / tổng số phòng. Phòng đã ngừng bán còn bé được hiển thị riêng. Mẫu số 0 hiển thị “Chưa có phòng”. Liệt kê số việc quá hạn và sự cố chưa đóng.
 
 ## UC14 · Tài khoản và kiểm tra lịch sử
 

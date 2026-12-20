@@ -19,6 +19,7 @@ Mở [PetStay trong Docker](http://127.0.0.1:3003). Compose chỉ công bố c�
 
 ```powershell
 docker compose down
+$env:DEMO_PASSWORD = Read-Host 'Nhập mật khẩu demo từ 10 đến 128 ký tự'
 docker compose run --rm petstay npm run db:reset-demo -- --confirm-demo-reset
 docker compose up -d
 ```
@@ -71,10 +72,11 @@ Mở [/login](http://127.0.0.1:3001/login) và nhập email cùng mật khẩu. 
 
 ## Khôi phục và reset demo
 
-Dừng máy chủ trước khi reset. Lệnh sau yêu cầu cờ demo và chỉ thao tác trên đường dẫn `DEMO_DB_PATH`. Dùng khi muốn tạo lại kịch bản hoặc chuyển sang ngày demo mới.
+Dừng máy chủ trước khi reset. Lệnh sau yêu cầu cờ demo và chỉ thao tác trên đường dẫn `DEMO_DB_PATH`. Dùng khi muốn tạo lại kịch bản hoặc chuyển sang ngày demo mới. Lệnh kiểm tra mật khẩu, tạo và xác minh DB mẫu mới trước khi thay file demo.
 
 ```powershell
 $env:DEMO_MODE = '1'
+$env:DEMO_PASSWORD = Read-Host 'Nhập mật khẩu demo từ 10 đến 128 ký tự'
 npm.cmd run db:reset-demo -- --confirm-demo-reset
 ```
 
@@ -124,3 +126,5 @@ API có tiền tố `/api/v1`. Số QA đối chiếu với [07-QA.md](docs/07-Q
 ## Tài liệu nguồn
 
 Dùng [sổ tay PetStay](PetStay_Handbook.html) để đọc bản phân tích và [mẫu giao diện](design/PetStay_UI.html) để đối chiếu thiết kế. `AGENTS.md`, `PROMPT.md`, `docs/` và `db/` mô tả yêu cầu và lịch sử lược đồ. `python db/check.py` chạy riêng các constraint SQL gốc trên DB bộ nhớ.
+
+Bản đối chiếu Actor, Use Case và Business Rules trước khi vẽ UML nằm trong [docs/08-UML-Baseline.md](docs/08-UML-Baseline.md).

@@ -75,3 +75,5 @@ Phản hồi thành công có cờ demo để hiển thị nhãn đồng hồ c�
 Mỗi loại phòng công khai có roomCount, đếm phòng đang mở bán và ngoài bảo trì. Dùng /availability để tra số phòng trống cho một bé và khoảng ngày cụ thể.
 
 GET /zones dành cho lễ tân và quản lý. Quản lý có thêm POST /zones và PATCH /zones/:id với code, name và species. Room nhận zoneId tùy chọn và trả zoneId, zoneName. Khu phải cùng loài với loại phòng. Phòng đang có cam kết được khóa chuyển khu. Catalog công khai liệt kê các khu có phòng đang mở bán, kèm loài và số phòng.
+
+GET /bookings hỗ trợ view gồm upcoming, current, history, pending, arriving và departing. Bộ lọc áp dụng trước phân trang. arriving dùng ngày nghiệp vụ tại máy chủ. departing gồm các kỳ đang ở có ngày trả đến hết ngày mai. Báo cáo đếm occupied trong tập phòng đang mở bán và cung cấp occupiedInactive cho phòng ngừng bán còn bé.

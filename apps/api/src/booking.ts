@@ -1,9 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import * as c from '../../../packages/contracts/index';
-import {type Row,type Store} from './db';
+import {type Row,type Store,type Value} from './db';
 import {type Context,type Route,list,matchVersion} from './app';
-import {at,localDay,iso,nightsBetween,validDates,parse,found,ensure,state,audit,tasksFor} from './domain';
+import {at,addDays,localDay,iso,nightsBetween,validDates,parse,found,ensure,state,audit,tasksFor} from './domain';
 
 const commitment="('HELD','CONFIRMED','IN_HOUSE')";
 const bookingSql='SELECT b.*,r.code room_code,z.name zone_name, coalesce(b.type_label,t.name) type_name FROM bookings b JOIN room_types t ON t.id=b.type_id LEFT JOIN rooms r ON r.id=b.room_id LEFT JOIN zones z ON z.id=r.zone_id';
@@ -125,9 +125,32 @@ export function bookingRoutes(route:Route,failCheckout:()=>void) {
     return dto(bookingById(db,id));
   },true);
   route('get','/bookings',[...roles],ctx=>{
+    const views={
+      upcoming:['PENDING','HELD','CONFIRMED'],
+      current:['IN_HOUSE'],
+      history:['CHECKED_OUT','EXPIRED','CANCELLED','NO_SHOW','REJECTED'],
+      pending:['PENDING'],
+      arriving:['CONFIRMED'],
+      departing:['IN_HOUSE']
+    };
+    const view=parse(z.enum(['upcoming','current','history','pending','arriving','departing']).optional(),ctx.q.view);
     const {status,code,date}=ctx.q;
-    const rows=ctx.db.all(bookingSql+(ctx.actor.role==='CUSTOMER'?' WHERE b.owner_id=?':'')+' ORDER BY b.created_at,b.id',...(ctx.actor.role==='CUSTOMER'?[ctx.actor.id]:[]));
-    return list(rows.filter(b=>(!status||b.status===status)&&(!code||b.code.toLowerCase().includes(String(code).toLowerCase()))&&(!date||(b.arrival<=date&&b.departure>=date))).map(dto),ctx.q);
+    const today=localDay(ctx.now);
+    const tomorrow=addDays(today,1);
+    const where:string[]=[], values:Value[]=[];
+    if(ctx.actor.role==='CUSTOMER'){where.push('b.owner_id=?');values.push(ctx.actor.id);}
+    if(code){where.push('instr(lower(b.code),lower(?))>0');values.push(parse(z.string(),code));}
+    if(status){where.push('b.status=?');values.push(parse(z.string(),status));}
+    if(date){where.push('b.arrival<=? AND b.departure>=?');const day=parse(c.date,date);values.push(day,day);}
+    if(view){
+      const viewStatuses=views[view];
+      where.push('b.status IN ('+viewStatuses.map(()=>'?').join(',')+')');
+      values.push(...viewStatuses);
+      if(view==='arriving'){where.push('b.arrival=?');values.push(today);}
+      if(view==='departing'){where.push('b.departure<=?');values.push(tomorrow);}
+    }
+    const rows=ctx.db.all(bookingSql+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY b.created_at,b.id',...values);
+    return list(rows.map(dto),ctx.q);
   });
   route('get','/bookings/:id',[...roles],ctx=>{
     const b=scoped(ctx);

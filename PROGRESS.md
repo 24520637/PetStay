@@ -46,3 +46,11 @@ Migration 003 tạo khu lưu trú và gán 20 phòng mẫu vào 4 khu chó và 2
 ## Bàn giao mã nguồn
 
 Repo GitHub public 24520637/PetStay có main và các nhánh mốc feature/api, feature/web, test/qa, build/docker. ZIP tạo từ main và chỉ chứa tệp đã commit. Từ bản giải nén trên Windows đã chạy npm ci, build, seed DB mới và mở HTTP 200 với 6 khu, 20 phòng. Đã kiểm Docker Compose bằng docker compose config. Docker Engine trên máy kiểm thử chưa kết nối được, nên image chưa được build hoặc chạy tại đây.
+
+## Rà soát trước khi chốt UML và báo cáo
+
+Đã sửa năm điểm từ đánh giá commit 700a65d. Reset kiểm tra mật khẩu và xác minh DB mới trước khi đổi file. Khu lưu trú bỏ nhãn trạng thái không có trong mô hình. Bộ lọc đơn áp dụng trước phân trang, các danh sách nhiệm vụ, dịch vụ và tài khoản có điều hướng trang. Báo cáo dùng cùng tập phòng mở bán cho tử số và mẫu số, tách phòng ngừng bán còn bé. Seed giới hạn thời điểm tạo và thu tiền mẫu trong khoảng thời gian hợp lệ.
+
+Windows: Vitest/Supertest 46/46, Playwright Chromium 7/7, ESLint, TypeScript và build đều đạt. Ca trình duyệt xác nhận đơn chờ duyệt có mặt ngay trang đầu với 105 đơn lịch sử. Ca reset dùng DB riêng và kiểm cả mật khẩu thiếu, file đang mở và thay DB thành công. Ca hóa đơn 565.000 ₫ vẫn đạt. Docker image chưa được kiểm thử lại trong đợt này.
+
+Bản đối chiếu Actor, 14 nhóm Use Case và BR nằm trong docs/08-UML-Baseline.md. Các sơ đồ tham chiếu bổ sung Zone, Actor Guest, quyền cọc và hủy tách biệt, cùng vòng đời Care Task.
